@@ -99,11 +99,15 @@ pub fn get_languages_from_env(out_vec: &mut Vec<String>) {
         .split_terminator(':')
         .chain(iter::once(&*var_lang))
         .for_each(|lang| {
-            if lang.len() >= 5 && lang.chars().nth(2) == Some('_') {
+            // `get()` returns `None` instead of panicking if the index is not on a char boundary
+            // (the variables can contain any text).
+            if lang.chars().nth(2) == Some('_')
+                && let (Some(ll_cc), Some(ll)) = (lang.get(..5), lang.get(..2))
+            {
                 // <language>_<country> (ll_CC - 5 characters)
-                out_vec.push(lang[..5].to_string());
+                out_vec.push(ll_cc.to_string());
                 // <language> (ll - 2 characters)
-                out_vec.push(lang[..2].to_string());
+                out_vec.push(ll.to_string());
             } else if lang.len() == 2 {
                 out_vec.push(lang.to_string());
             } else {
@@ -270,6 +274,12 @@ mod tests {
         out_vec.clear();
         get_languages_from_env(&mut out_vec);
         assert_eq!(out_vec, ["de_DE", "de", "pl", "en", "en_US", "en"]);
+
+        // Non-ASCII characters must not cause a panic when slicing the string.
+        prepare_env(Some("en_€S"), Some("€a_BC:pt_BR"));
+        out_vec.clear();
+        get_languages_from_env(&mut out_vec);
+        assert_eq!(out_vec, ["pt_BR", "pt"]);
     }
 
     #[test]
